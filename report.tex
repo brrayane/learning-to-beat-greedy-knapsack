@@ -1,0 +1,366 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\setlist{itemsep=1pt,topsep=3pt}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\xg}{x^{(g)}}
+\newcommand{\xs}{x^{*}}
+
+\title{Learning to Beat Greedy for the Knapsack Problem\\[2pt]
+\large LINMA2450 -- Combinatorial Optimization, Homework 1}
+\author{BARAKATE Rayane}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-1.5em}
+
+% =====================================================================
+\section{A benchmark of difficult instances}
+% =====================================================================
+
+We consider the Unbounded Knapsack Problem
+$\max_{x\in\N^n} f(x) = \sum_i c_i x_i$ s.t.\ $\sum_i a_i x_i \le b$,
+with positive integer data and items sorted by nonincreasing density $c_i/a_i$.
+Greedy (Lecture~2) sets $\xg_i = \lfloor b_i/a_i \rfloor$, with $b_1 = b$ and $b_{i+1} = b_i - a_i\xg_i$; items of equal density are visited in the order of the list.
+By Theorem~1 of Lecture~2, $f(\xg) > \frac12 f(\xs)$ whenever $a_1 \le b$.
+The lecture's tight example has two items and an optimum $\xs = (0,2)$ with a single positive component.
+
+\paragraph{Design.}
+Greedy fails when it wastes capacity while the optimum fills the knapsack. We use a ``trap'' item~$1$ and two different items $j,k$ forming the optimum, with three requirements:
+(i)~Greedy cannot use $j$ or $k$ after the trap: $a_j, a_k > b - a_1$;
+(ii)~$j$ and $k$ fill the knapsack: $a_j + a_k = b$;
+(iii)~the trap is only slightly denser than $j$ and $k$.
+Adding the inequalities of (i) and using (ii) gives $a_1 > b/2$, so Greedy takes a single copy of the trap (as $a_1 \le b$).
+With $b = 2M$ and $a_1 = M+1$ (as in the lecture), (i)--(ii) force $a_j = a_k = M$, i.e.\ one item taken twice; we therefore take $a_1 = M+2$, which leaves room for $a_j = M-1$ and $a_k = M+1$.
+To reach $n \ge 10$ without changing the optimum, we add \emph{fillers} of very small density. They fit in the remaining capacity $M-2$, so Greedy really spends that capacity on them, and they are heavier than $(M-2)/2$, so Greedy takes exactly one.
+
+\begin{definition}[Family $\mathcal F$]\label{def:family}
+For integers $n \ge 4$ and $M \ge \max(2n-5,5)$, the instance $I(M,n)$ has capacity $b = 2M$ and items
+$1$: $(a,c) = (M+2,\,M+3)$; $2$: $(M-1,\,M-1)$; $3$: $(M+1,\,M+1)$; fillers $i = 4,\dots,n$: $(w_i, 1)$ with $w_i = M-n+i-2$, i.e.\ the consecutive weights $M-n+2,\dots,M-2$.
+\end{definition}
+
+\noindent
+\emph{Elementary facts} (used below). (a) $M \ge n$ (if $n \ge 5$, $M \ge 2n-5 \ge n$; if $n=4$, $M \ge 5$), hence $w_i \ge w_4 = M-n+2 \ge 2$ and every filler has density $1/w_i \le \frac12$.
+(b) $2w_4 > M-2 \iff M > 2n-6$. (c) $w_4 \le M-2$, and, for $n \ge 5$, $w_5 = M-n+3 > n-4 \iff M > 2n-7$.
+(d) The items are sorted: $c_1/a_1 = 1+\frac{1}{M+2} > 1 = c_2/a_2 = c_3/a_3 > \frac12 \ge 1/w_4 > 1/w_5 > \dots$
+
+\begin{theorem}\label{thm:family}
+Let $n \ge 4$ and $M \ge \max(2n-5,5)$. On $I(M,n)$:
+(i)~Greedy returns $\xg = e_1+e_4$ and $f(\xg) = M+4$;
+(ii)~$\xs = e_2+e_3$ is the unique optimum and $f(\xs) = 2M$ (two positive components);
+(iii)~$f(\xg)/f(\xs) = \frac12 + \frac2M$.
+\end{theorem}
+
+\begin{proof}
+(i) Step~1: $M+2 \le 2M < 2(M+2)$, so $\xg_1 = 1$ and $b_2 = M-2$. Steps~2--3: $M-1, M+1 > M-2$, so $\xg_2 = \xg_3 = 0$ (in either order). Step~4: by (b)--(c), $w_4 \le M-2 < 2w_4$, so $\xg_4 = 1$ and $b_5 = n-4$. Steps $i \ge 5$: $b_i = n-4 < w_5 \le w_i$ by (c). Hence $f(\xg) = (M+3)+1$.
+
+(ii) Let $x$ be feasible. If $x_1 \ge 2$: infeasible since $2(M+2) > 2M$. If $x_1 = 1$: the other items share capacity $M-2$; items~2--3 do not fit, and by (b) at most one filler copy fits, so $f(x) \le M+4 < 2M$ (as $M \ge 5$). If $x_1 = 0$: $c_i \le a_i$ for $i \ge 2$, so
+\begin{equation}\label{eq:bound}
+f(x) = \textstyle\sum_{i\ge2} c_i x_i \le \sum_{i\ge2} a_i x_i \le 2M,
+\end{equation}
+and $e_2+e_3$ (weight $2M$, value $2M$) attains the bound.
+\emph{Uniqueness.} An optimal $x$ has $x_1 = 0$ and equality in both inequalities of \eqref{eq:bound}. The first forces $x_i = 0$ for fillers ($1 < w_i$ by (a)). The second gives $(M-1)x_2+(M+1)x_3 = 2M$; with $q = x_2+x_3$ the weight is $qM + (x_3-x_2)$: $q \le 1$ gives at most $M+1 < 2M$; $q \ge 3$ gives at least $3(M-1) > 2M$; $q = 2$ gives $2M$ iff $x_2 = x_3 = 1$.
+(iii) follows from (i)--(ii).
+\end{proof}
+
+\begin{corollary}
+For every $n \ge 4$ and $\varepsilon > 0$, $M = \max(2n-5,\,5,\,\lceil 2/\varepsilon\rceil)$ gives $f(\xg)/f(\xs) \le \frac12+\varepsilon$.
+\end{corollary}
+
+\noindent
+The bound is reached for \emph{every} $n$, not only along one sequence. The condition on $M$ cannot be weakened: for $n \ge 5$ and $M = 2n-6$, the first filler weighs $w_4 = n-4$, exactly half of $b_4 = 2n-8$, so Greedy takes two copies and $f(\xg) = M+5$; for $n=4$ and $M=4$, $f(\xg) = 8 = 2M$.
+The optimum has exactly two positive components; fillers never enter it, by \eqref{eq:bound}.
+
+\paragraph{Why two components is the most one can ask for.}
+The assignment prefers ``many'' positive components. The next result shows that, as the Greedy ratio tends to $\frac12$, at most two copies of items can carry a non-negligible part of the optimal value, for \emph{any} instance; the family $\mathcal F$ attains this maximum with two distinct items.
+
+\begin{proposition}\label{prop:two}
+Consider any instance with $a_1 \le b$, sorted by density, such that $f(\xg)/f(\xs) \le \frac12 + \varepsilon$ with $0 < \varepsilon < \frac16$. Let $r = b - a_1$ and $d_1 = c_1/a_1$. Then
+(a)~$\xg_1 = 1$ and $\frac b2 < a_1 \le (\frac12+\varepsilon)\,b$;
+(b)~every item with $a_j \le r$ has density $c_j/a_j \le \frac{4\varepsilon}{1-2\varepsilon}\, d_1$;
+(c)~every feasible $x$ contains at most two copies of items with $a_j > r$, and its items with $a_j \le r$ bring at most $\frac{8\varepsilon}{1-2\varepsilon} f(\xs)$.
+\end{proposition}
+
+\begin{proof}
+(a) Let $q = \lfloor b/a_1 \rfloor \ge 1$. As in the proof of Theorem~1 of Lecture~2, $f(\xg) \ge q c_1$ and $f(\xs) \le d_1 b < (q+1) c_1$, so the ratio exceeds $\frac{q}{q+1}$, which is at least $\frac23 > \frac12 + \varepsilon$ if $q \ge 2$, a contradiction. Hence $q = 1$, i.e.\ $a_1 > b/2$. Moreover $f(\xg) \ge c_1 = d_1 a_1$ and $f(\xs) \le d_1 b$ give $a_1/b \le \frac12+\varepsilon$.
+(b) Let $j_0$ be the first item with $a_{j_0} \le r$ (if none, there is nothing to prove; $j_0 \ge 2$ since $a_1 > r$). After step~1 the remaining capacity is $r$, and items $2,\dots,j_0-1$ do not fit, so Greedy takes $p = \lfloor r/a_{j_0}\rfloor \ge 1$ copies of $j_0$, with $p\,a_{j_0} > r/2$. Writing $d_{j_0} = c_{j_0}/a_{j_0}$,
+$(\frac12+\varepsilon) d_1 b \ge f(\xg) > d_1(b-r) + d_{j_0} r/2$, hence $d_{j_0}\, r/2 < d_1 (r - \frac b2 + \varepsilon b) \le \varepsilon d_1 b$ because $r < b/2$. With $r \ge (\frac12-\varepsilon)b$ from (a), $d_{j_0} < \frac{4\varepsilon}{1-2\varepsilon} d_1$. Every item with $a_j \le r$ comes at or after $j_0$, so its density is at most $d_{j_0}$.
+(c) Each copy of an item with $a_j > r$ weighs more than $(\frac12-\varepsilon) b > b/3$, so three copies do not fit. If there are light items ($a_j \le r$), they bring at most $d_{j_0} \sum_j a_jx_j \le d_{j_0} b < \frac{4\varepsilon}{1-2\varepsilon} d_1 b$, and $f(\xs) \ge c_1 > d_1 b/2$.
+\end{proof}
+
+\noindent
+As $\varepsilon \to 0$, any additional positive component of the optimum carries a vanishing share of its value: many \emph{significant} components are impossible. Part~(b) also shows that low-density fillers are not an artefact of our construction: in any hard instance, the items that fit in the leftover capacity must have a vanishing density. The proposition is checked numerically (in exact integer arithmetic) on 1201 random instances with Greedy ratio below $\frac23$.
+
+\paragraph{Code.}\sloppy
+The file \texttt{knapsack\_problem.py} builds $I(M,n)$ with its closed-form optimum (and rejects $M < \max(2n-5,5)$), runs Greedy without sorting, and checks the closed form against an independent dynamic program for all $4 \le n \le 15$, $M \le 80$. For $n = 10$ the ratio is $0.633$ at $M=15$, $0.540$ at $M=50$, $0.502$ at $M=10^3$ and $0.5002$ at $M=10^4$.
+
+% =====================================================================
+\section{Design of the learned heuristic}
+% =====================================================================
+
+\subsection{Framework and the configuration of the lecture}
+
+Following Lecture~2, the heuristic visits the items once, in density order, and sets
+\begin{equation}\label{eq:heur}
+x_i = \left\lfloor \frac{b_i}{a_i}\,\varphi_\theta(s_i) \right\rfloor, \qquad b_{i+1} = b_i - a_i x_i, \qquad \varphi_\theta(s) \in [0,1].
+\end{equation}
+Since $\varphi_\theta \le 1$, $x_i \le \lfloor b_i/a_i \rfloor$: every output is feasible by construction, and $\varphi_\theta \equiv 1$ is exactly Greedy (we set $x_i = 0$ when $b_i = 0$).
+The notes suggest $\varphi_\theta(s) = \sigma(\theta^\top s)$ or $\operatorname{clip}(1-\operatorname{ReLU}(\theta^\top s),0,1)$, and $s_i = (1, \frac{c_i}{a_i}, \frac{c_i}{b_i}, \frac{a_i}{b_i}, \frac{b_i}{b})$.
+
+On $I(M,n)$, the heuristic reaches the optimum if it skips the trap and then takes items $2$ and $3$ once.
+Skipping the trap does not need $\varphi = 0$: it suffices that $\varphi(s_1) < a_1/b_1 = \frac{M+2}{2M}$, whereas taking item~2 requires $\varphi(s_2) \ge \frac{M-1}{2M}$.
+A perfect parameter exists: with the clipped ReLU, $\theta = (-1.5,0,0,0,2)$ gives $\varphi = \frac12$ when $b_i = b$ and $\varphi = 1$ when $b_i \approx b/2$, and reaches the optimum on all 7618 members we tested ($4\le n\le30$, $M \le 2000$).
+It is however hard to learn: between the trap and item~2, the components of $s_i$ differ only by $O(1/M)$ ($c_i/a_i$: $1+\frac1{M+2}$ vs $1$; $a_i/b_i$: $\frac12+\frac1M$ vs $\frac12-\frac1{2M}$), so the region of good parameters is a needle that gets thinner as $M$ grows.
+Moreover the sigmoid never equals $1$, so item~3 (for which $b_3/a_3 = 1$) is taken only through floating-point rounding.
+
+\subsection{A feature that reflects the failure of Greedy}
+
+Greedy fails because it \emph{wastes} capacity. We add to the state the fraction of the remaining capacity that stays unused if item $i$ is taken as much as possible,
+\[
+  w_i = \frac{b_i \bmod a_i}{b_i}.
+\]
+For the trap, $w_1 = \frac{M-2}{2M} \approx \frac12$; for item~2 at $b_2 = 2M$, $w_2 = \frac{2}{2M} \approx 0$.
+The separation becomes $\Theta(1)$ instead of $O(1/M)$.
+
+\paragraph{Path to the final state (preliminary experiments, also run by \texttt{run\_all.py}).}
+Adding $w_i$ to the lecture state solves the family, but, once trained on a mix of instances (option B, Section~\ref{sec:training}) with the sigmoid, it scored $0.000$ on the \emph{anti-family} of Section~\ref{sec:results}: there, items~$2$--$3$ have density $\frac12$ and the learned $\theta$ had turned $c_i/a_i$ into an absolute threshold.
+This reveals a flaw of the lecture state: $c_i/a_i$ and $c_i/b_i$ depend on the unit of the values, while the problem and Greedy do not.
+Replacing them by relative quantities ($\frac{c_ia_1}{a_ic_1}$ and $\frac{c_ia_1}{c_1b_i}$) made the heuristic invariant to multiplying all values by a common factor (exactly, for integer factors, on 2000 random instances) and raised the anti-family to $0.959$.
+Finally, an ablation (3 seeds) showed that the state $s_i = (1, w_i)$ alone performs as well as the 6-component state on all test sets (e.g.\ family $0.987$ vs $0.989$, uniform $0.980$ vs $0.973$, anti-family $0.959$ vs $0.961$).
+We therefore keep
+\begin{equation}\label{eq:final}
+  s_i = (1,\, w_i), \qquad \varphi_\theta(s_i) = \operatorname{clip}\big(1-\operatorname{ReLU}(\theta_0 + \theta_1 w_i),\,0,\,1\big).
+\end{equation}
+It uses no values at all, hence is invariant to their unit, and it is cheap (Section~\ref{sec:efficiency}).
+
+\subsection{A limit of every one-pass heuristic with a local state}
+
+\begin{proposition}\label{prop:limit}
+Let $A(M,n)$ be the instance $I(M,n)$ in which $c_2 = \lfloor a_2/2 \rfloor$ and $c_3 = \lfloor a_3/2\rfloor$, sorted again by density (item~1 stays first, since every other item has density at most $\frac12$).
+Consider any heuristic \eqref{eq:heur} whose state $s_i$ is a function of $(c_i, a_i, b_i, b, c_1, a_1)$.
+Then either $f(x)/f(\xs) \le \frac12+\frac2M$ on $I(M,n)$, or $f(x)/f(\xs) \le \frac{M}{M+4}$ on $A(M,n)$.
+\end{proposition}
+
+\begin{proof}
+At step~1 both instances have the same $(c_1,a_1,b_1,b)$, hence the same state and the same $x_1 \in \{0,1\}$.
+If $x_1 = 1$, the proof of Theorem~\ref{thm:family}(ii) gives $f(x) \le M+4$ on $I(M,n)$.
+If $x_1 = 0$, every remaining item of $A(M,n)$ has density at most $\frac12$, so $f(x) \le \frac12\cdot 2M = M$; and $f(\xs) = M+4$ on $A(M,n)$ (the case analysis of Theorem~\ref{thm:family}(ii) bounds $x_1 = 1$ by $M+4$, attained by $e_1+e_4$, and $x_1 = 0$ by $M$).
+\end{proof}
+
+\noindent
+No choice of $\theta$, $\varphi$ or training procedure can do well on both instances: the information that distinguishes them comes later in the pass.
+This explains part of the losses reported in Section~\ref{sec:results}.
+
+% =====================================================================
+\section{Training procedure and comparison of derivative-free methods}\label{sec:training}
+% =====================================================================
+
+\paragraph{Training problem.}
+For instances $j = 1,\dots,m$ with optimal value $f^*_j$ (closed form for $\mathcal F$, dynamic programming otherwise) we solve
+\[
+  \max_{\theta \in [-100,100]^d} \; \frac1m \sum_{j=1}^m \frac{\psi_j(\theta)}{f^*_j},
+\]
+where $\psi_j(\theta)$ is the value produced by \eqref{eq:heur}. We average \emph{ratios} rather than values as in (10) of Lecture~2, because values scale with the instance: with raw values, an instance with $M = 1000$ would weigh 50 times more than one with $M = 20$. The worst ratio is reported as well.
+\emph{Option A} uses 50 members of $\mathcal F$ with $n \in [10,20]$ and $M$ drawn log-uniformly in $[\max(2n-5,5), 1000]$, so that every order of magnitude of $M$ is equally likely and small instances (Greedy ratio $\approx 0.6$) are well represented. \emph{Option B} adds 25 uniform random and 25 strongly correlated instances (defined in Section~\ref{sec:results}), with seeds disjoint from the test sets. Section~\ref{sec:results} shows that option A overfits; all results below use option B.
+
+\paragraph{Methods.}
+Both methods start from the parameter that reproduces Greedy and keep the best parameter seen. Random parameters are a poor start: on option A, among 1000 random $\theta \in [-10,10]^5$ with the lecture state, $35\%$ (sigmoid) and $37\%$ (clipped ReLU) take nothing at all, and at most $0.5\%$ beat Greedy.
+\emph{Simulated annealing} (SA) adds a Gaussian step of standard deviation $\sigma$ to every component, accepts a worse candidate with probability $e^{-\Delta/T}$, and decreases $T$ linearly from $T_0$ to $0$.
+The \emph{genetic algorithm} (GA) is steady-state: a population of size $P$ is initialised with the Greedy parameter, $P/2-1$ Gaussian perturbations of it and $P/2$ uniform points; each further evaluation creates one child (tournament of size 3, uniform crossover, Gaussian mutation $\sigma$) that replaces the worst member if it is better.
+Both get exactly 2000 evaluations of the objective (the GA counts its initial population).
+
+\paragraph{Protocol.}
+Each method gets the same tuning effort: 9 settings, $\sigma \in \{0.5,2,10\}$ combined with $T_0 \in \{0.01,0.05,0.2\}$ (SA) or $P \in \{10,20,50\}$ (GA). Settings are selected on seeds $0$--$2$ and evaluated on 20 other seeds ($5$--$24$), so that the selection is not rewarded for luck (in a preliminary run, one GA setting scored $0.925$ on the tuning seeds and $0.778$ on new ones). We report the mean over the 20 evaluation seeds with a 95\% bootstrap confidence interval ($10^4$ resamples).
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}llcc@{}}
+\toprule
+state & $\varphi$ & simulated annealing & genetic algorithm \\
+\midrule
+lecture $(1,\frac{c_i}{a_i},\frac{c_i}{b_i},\frac{a_i}{b_i},\frac{b_i}{b})$ & sigmoid & $0.773$ $[0.765, 0.781]$ & $0.779$ $[0.772, 0.786]$ \\
+ & clipped ReLU & $0.866$ $[0.830, 0.901]$ & $0.891$ $[0.867, 0.914]$ \\
+waste $(1, w_i)$ & sigmoid & $0.849$ $[0.803, 0.896]$ & $0.920$ $[0.873, 0.967]$ \\
+ & clipped ReLU & $0.955$ $[0.920, 0.991]$ & $\mathbf{0.990}$ $[0.9896, 0.9904]$ \\
+\bottomrule
+\end{tabular}
+\caption{Mean training ratio after 2000 evaluations (option B; Greedy: $0.756$), with 95\% bootstrap CI over 20 seeds.}
+\label{tab:methods}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{semilogxaxis}[
+  width=0.62\textwidth, height=5.2cm,
+  xlabel={evaluations of the objective}, ylabel={best training ratio},
+  xmin=1, xmax=2000, ymin=0.74, ymax=1.0,
+  legend style={at={(1.03,0.5)}, anchor=west, font=\small, cells={anchor=west}},
+  tick label style={font=\small}, label style={font=\small}, grid=major,
+]
+\addplot[thick, blue]             table[x=evaluations, y=waste_simulated_annealing]   {convergence.csv};
+\addplot[thick, red, dashed]      table[x=evaluations, y=waste_genetic_algorithm]     {convergence.csv};
+\addplot[thick, blue!50]          table[x=evaluations, y=lecture_simulated_annealing] {convergence.csv};
+\addplot[thick, red!50, dashed]   table[x=evaluations, y=lecture_genetic_algorithm]   {convergence.csv};
+\addplot[black, dotted] coordinates {(1,0.7556) (2000,0.7556)};
+\legend{{waste state, SA}, {waste state, GA}, {lecture state, SA}, {lecture state, GA}, {Greedy}}
+\end{semilogxaxis}
+\end{tikzpicture}
+\caption{Best training ratio as a function of the number of evaluations (clipped ReLU, mean over the 20 evaluation seeds, same budget for both methods).}
+\label{fig:convergence}
+\end{figure}
+
+\paragraph{Comparison.}
+Table~\ref{tab:methods} and Figure~\ref{fig:convergence} show that the state matters more than the method: with the clipped ReLU, the waste state reaches $0.955$--$0.990$, the lecture state $0.866$--$0.891$. With the lecture state, both methods improve slowly and are still progressing at the end of the budget (GA: $0.784$, $0.827$, $0.891$ after 500, 1000, 2000 evaluations). With the waste state and the clipped ReLU, the GA is the more \emph{reliable} method: it reaches $0.990$ on every seed (standard deviation $0.001$; $0.966$ after 100 and $0.990$ after 500 evaluations), whereas SA stops at a lower value on some seeds (mean $0.955$, CI $[0.920, 0.991]$), even though it is as fast at the start ($0.908$ vs $0.907$ after 50 evaluations). The final heuristic is therefore trained by the GA (rule fixed in advance in \texttt{run\_all.py}: waste state, clipped ReLU, and the method with the best mean training score).
+With 5 seeds only, a first run had both methods at $0.9905$ on every seed and SA ten times faster: the extra seeds reversed the conclusion, which justifies their cost.
+The sigmoid is less stable with both methods, consistent with its inability to output $\varphi = 1$ exactly. Ties between settings are broken by the first one in the grid, an arbitrary choice: for SA with the waste state and the clipped ReLU, four settings tied at $0.9905$ on the tuning seeds and the first one ($\sigma = 2$) was kept, which may explain part of its weaker mean on the evaluation seeds.
+
+% =====================================================================
+\section{Computational efficiency}\label{sec:efficiency}
+% =====================================================================
+
+\paragraph{Counting convention.}
+We use the unit-cost RAM model, identically for both algorithms: each arithmetic operation ($+,-,\times,/$, integer division, $\bmod$, $\lfloor\cdot\rfloor$), each comparison (including $\max$ or $\min$ of two numbers) and each read or write of an array entry ($a_i$, $\theta_k$, $x_i$) costs~1; assignments of scalar variables are free. Items are already sorted, and only the construction of $x$ is counted. The loop control ($i<n$, $i \gets i+1$) is reported separately: it adds the same cost to both algorithms and brings the ratio closer to $1$, so we require the bound to hold without it.
+
+\paragraph{An equivalent, cheaper form.}
+Let $q_i = \lfloor b_i/a_i\rfloor$, $r_i = b_i \bmod a_i$, $\alpha = 1-\theta_0$ (computed once).
+
+\begin{lemma}\label{lem:rewrite}
+With the state and policy \eqref{eq:final}, rule \eqref{eq:heur} equals $x_i = \min\big(q_i, \max(0, \lfloor (\alpha b_i - \theta_1 r_i)/a_i \rfloor)\big)$.
+\end{lemma}
+
+\begin{proof}
+If $b_i = 0$, both sides are $0$. Otherwise let $z = \theta_0 + \theta_1 r_i/b_i$, so that $\alpha b_i - \theta_1 r_i = b_i(1-z)$.
+If $z \le 0$, $\varphi = 1$ and \eqref{eq:heur} gives $q_i$, while $b_i(1-z)/a_i \ge b_i/a_i$ gives $q_i$ after the $\min$.
+If $0 < z < 1$, $\varphi = 1-z$ and both sides equal $\lfloor b_i(1-z)/a_i \rfloor \le q_i$.
+If $z \ge 1$, $\varphi = 0$ and the numerator is $\le 0$, so both sides are $0$.
+\end{proof}
+
+\noindent
+The implementation computes $x_i = 0$ if the numerator is $\le 0$, and otherwise $\min(q_i, \lfloor\cdot\rfloor)$. It returns exactly the same $x$ as \eqref{eq:heur} on 20\,000 random instances with random $\theta$.
+
+\begin{theorem}\label{thm:cost}
+Greedy performs exactly $5n$ operations; the final heuristic performs at most $13n+3$. Hence the heuristic performs at most $3$ times as many operations as Greedy for every $n \ge 2$. With loop control the counts are $7n+1$ and at most $15n+4$, and the bound holds for every $n \ge 1$.
+\end{theorem}
+
+\begin{proof}
+Greedy, per item: read $a_i$ (1), $b_i \,/\!/\, a_i$ (1), write $x_i$ (1), $a_ix_i$ and $b_i - a_ix_i$ (2). Heuristic: once, read $\theta_0,\theta_1$ and compute $\alpha$ (3); per item, read $a_i$ (1), $q_i$ and $r_i$ (2), $\alpha b_i - \theta_1 r_i$ (3), test of the sign (1), division and floor (2), comparison with $q_i$ (1), write $x_i$ (1), update of $b_i$ (2), i.e.\ at most 13. Then $13n+3 \le 15n \iff n \ge 3/2$, and $15n+4 \le 3(7n+1) \iff n \ge 1/6$.
+\end{proof}
+
+\noindent
+(The sigmoid would require $\exp$, which is not an elementary operation; this is another reason to keep the clipped ReLU.)
+Instrumented versions of both algorithms (checked to return the same $x$ as the plain ones) give the counts of Table~\ref{tab:ops}. With random weights the expensive branch is rarely taken; the worst-case input $a_i = 3^{n-i}$, $b = 3^n-1$ keeps $b_i = 3a_i - 1$ and $r_i = a_i - 1$, so the numerator equals $(3\alpha - \theta_1)a_i + \theta_1 - \alpha$, positive at every item for the final $\hat\theta$ ($3\hat\alpha - \hat\theta_1 = 3.36$), and the count $13n+3$ is attained exactly.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}rcccc@{\qquad}rccc@{}}
+\toprule
+& \multicolumn{4}{c}{random weights} & & \multicolumn{3}{c}{worst case}\\
+$n$ & Greedy & heuristic & ratio & (with loop) & $n$ & heuristic & ratio & (with loop) \\
+\midrule
+10 & 50 & 106 & 2.12 & 1.79 & 10 & 133 & 2.66 & 2.17 \\
+$10^3$ & 5\,000 & 10\,015 & 2.00 & 1.72 & 100 & 1\,303 & 2.61 & 2.15 \\
+$10^5$ & 500\,000 & 1\,000\,021 & 2.00 & 1.71 & 300 & 3\,903 & 2.60 & 2.14 \\
+\bottomrule
+\end{tabular}
+\caption{Exact operation counts (without loop control unless stated). Greedy always performs $5n$.}
+\label{tab:ops}
+\end{table}
+
+\noindent
+\emph{Wall-clock time} (pure Python 3.12, single thread, AMD Ryzen 9 8945HX, 32\,GB, Windows 11): the heuristic takes $3.1$, $28$, $285$ and $2713\,\mu$s for $n = 10, 10^2, 10^3, 10^4$ (average of 200 runs), i.e.\ $2.6$ times Greedy; these times vary slightly from one execution to the next. A first version using \texttt{math.floor}, \texttt{max} and \texttt{min} was 6 times slower than Greedy, because these are function calls in Python; replacing them by tests and \texttt{int} (the floor of a positive number) gives the same output.
+
+% =====================================================================
+\section{Numerical experiments}\label{sec:results}
+% =====================================================================
+
+\paragraph{Test sets.}
+All test sets have 100 instances drawn with seeds never used in training:
+(1)~$\mathcal F$, same ranges as training;
+(2)~$\mathcal F$ with $n \in [20,50]$ and $M \le 10^5$ (sizes never seen);
+(3)~the two-item example of Lecture~2 with $m \in [2,500]$;
+(4)~uniform: $n \in [10,20]$, $b \in [100,1000]$, $a_i \in [1,b]$, $c_i = \operatorname{round}(a_i u_i)$ with $u_i \in [0.5,1.5]$;
+(5)~strongly correlated, a classic hard benchmark~\cite{pisinger}: $a_i \in [1,100]$, $c_i = a_i + 10$;
+(6)~anti-family: $A(M,n)$ of Proposition~\ref{prop:limit}, where taking the trap is optimal;
+(7)~inversely strongly correlated~\cite{pisinger}: $c_i \in [1,100]$, $a_i = c_i + 10$;
+(8)~large uniform: as (4) with $n \in [50,100]$ and $b \in [1000,5000]$.
+Sets (4)--(5) come from the same generators as part of the training set (with other seeds); sets (3), (6), (7) and (8) come from generators never used in training.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}lcccc@{\quad}rr@{}}
+\toprule
+& \multicolumn{4}{c}{mean approximation ratio (share worse than Greedy)} & \multicolumn{2}{c}{final (B) vs Greedy} \\
+\cmidrule(r){2-5}\cmidrule(l){6-7}
+test set & Greedy & lecture (B) & \textbf{final (B)} & final (A) & objective & rel.\ impr. \\
+\midrule
+(1) family & 0.522 & 0.816 \,(9\%) & \textbf{0.987} \,(0\%) & 0.986 \,(1\%) & 271 $\to$ 533 & $+89.8\%$ \\
+(2) larger family & 0.502 & 0.536 \,(29\%) & \textbf{0.999} \,(0\%) & 0.999 \,(0\%) & 14\,765 $\to$ 29\,521 & $+98.8\%$ \\
+(3) lecture example & 0.505 & 0.236 \,(55\%) & \textbf{1.000} \,(0\%) & 1.000 \,(0\%) & 488 $\to$ 973 & $+98.1\%$ \\
+(4) uniform & 0.987 & 0.930 \,(58\%) & \textbf{0.976} \,(17\%) & 0.768 \,(81\%) & 730 $\to$ 722 & $-1.1\%$ \\
+(5) strongly corr. & 0.997 & 0.997 \,(0\%) & \textbf{0.997} \,(0\%) & 0.981 \,(31\%) & 2\,459 $\to$ 2\,459 & $0.0\%$ \\
+(6) anti-family & 1.000 & 0.638 \,(80\%) & \textbf{0.959} \,(100\%) & 0.846 \,(100\%) & 179 $\to$ 173 & $-4.1\%$ \\
+(7) inverse corr. & 0.992 & 0.970 \,(47\%) & \textbf{0.991} \,(4\%) & 0.909 \,(74\%) & 538 $\to$ 538 & $-0.1\%$ \\
+(8) large uniform & 0.995 & 0.984 \,(53\%) & \textbf{0.994} \,(16\%) & 0.944 \,(83\%) & 4\,240 $\to$ 4\,234 & $-0.1\%$ \\
+\bottomrule
+\end{tabular}
+\caption{Results on the test sets, averaged over the 20 trained parameters. Left: mean approximation ratio, with the share of instances where the heuristic is worse than Greedy in brackets. Right: mean objective value of Greedy and of the final heuristic, and mean relative improvement $100\,(f(x)-f(\xg))/f(\xg)$. ``Lecture'': lecture state, clipped ReLU, GA; ``final'': state $(1,w_i)$, clipped ReLU, GA; (A)/(B): training option.}
+\label{tab:results}
+\end{table}
+
+\paragraph{Results.}
+Table~\ref{tab:results} summarises the evaluation; Greedy's ratio on the training set is $0.756$ and the final heuristic's $0.990$.
+On the family, the final heuristic gains $+0.466$ in ratio over Greedy (95\% CI $[0.464, 0.468]$), i.e.\ $+90\%$ of objective value, and is never worse; it extrapolates to sizes never seen ($0.999$) and solves the lecture example exactly, although it never saw it.
+Where Greedy is already good, it loses little: $-0.011$ in ratio on uniform instances (CI $[-0.013,-0.009]$), $0$ on strongly correlated ones, and $-0.001$ on the two new constructions (7) and (8), whose generators were never used in training.
+The loss on the anti-family ($-0.041$) is the price predicted by Proposition~\ref{prop:limit}.
+The configuration of the lecture, trained with the same protocol, gains only on the family and loses elsewhere (down to $0.236$ on the lecture example).
+Training on the family only (option A) gives the same results on the family but breaks Greedy elsewhere ($0.768$ on uniform instances, $0.909$ on set~(7)): a single structure teaches the heuristic to take less everywhere. Mixing instances (option B) is necessary.
+
+\paragraph{Failure cases.}
+\emph{Uniform instance} ($b = 790$): item~1 ($a = 406$, $c = 604$) would waste $48.6\%$ of the capacity, so $\varphi = 0.33$ and it is skipped; the heuristic then takes item~2 ($a = 266$) twice and obtains $598$, whereas Greedy (items~1 and~2, value $903$) is optimal. The leftover after item~1 could be used by item~2, which the waste of item~1 alone cannot see: the same mechanism as in Proposition~\ref{prop:limit}.
+\emph{Large uniform instance} ($n = 60$, $b = 1403$): the same mechanism on a new construction: item~1 ($a = 750$) wastes $46.5\%$ and is skipped, and the heuristic obtains $1975$ against $2006$ for Greedy (optimum $2020$).
+\emph{Smallest family members}: for $M = 15$ the trap wastes $\frac{M-2}{2M} = 43.3\%$, so $\varphi = 1-(\hat\theta_0 + 0.433\,\hat\theta_1) = 0.60$ and $\lfloor \frac{30}{17}\cdot 0.60\rfloor = 1$: the trap is taken and the heuristic equals Greedy. The waste of the trap tends to $\frac12$ only as $M$ grows.
+
+% =====================================================================
+\section{The best learned heuristic and conclusions}
+% =====================================================================
+
+The final parameter (best of the 20 GA runs on the training set) is $\hat\theta = (-1.852,\, 5.194)$. With $w_i = (b_i \bmod a_i)/b_i$, the policy \eqref{eq:final} reads: take as many copies as Greedy if $w_i \le 0.357$, skip the item if $w_i \ge 0.549$, and take the fraction $\varphi = 1 - (\hat\theta_0 + \hat\theta_1 w_i)$ in between. Equivalently (Lemma~\ref{lem:rewrite}),
+\[
+  x_i = \min\!\Big(\Big\lfloor \frac{b_i}{a_i}\Big\rfloor,\ \max\!\Big(0, \Big\lfloor \frac{2.852\, b_i - 5.194\,(b_i \bmod a_i)}{a_i} \Big\rfloor\Big)\Big).
+\]
+In words: \emph{do not take an item as much as possible when this would waste about half of the remaining capacity}.
+It performs at most $13n+3$ elementary operations against $5n$ for Greedy, solves the hard family ($0.987$ against $0.522$) and the lecture example, and stays within about $1\%$ of Greedy on the uniform, strongly correlated, inversely correlated and large instances.
+
+\paragraph{Limitations.}
+The heuristic decides with local information only, so it cannot detect when the wasted capacity would be filled by later items; Proposition~\ref{prop:limit} shows that this limit is intrinsic to one-pass heuristics with local states. The trap is not recognised for the smallest members of the family. Results rely on 20 seeds and 100 instances per test set, and the composition of the training mix is a modelling choice that trades gains on hard instances against losses on easy ones. On the instance side, Proposition~\ref{prop:two} shows that two significant positive components is the maximum when the Greedy ratio tends to $\frac12$; adding many positive components of negligible value would be possible but uninformative. Natural extensions are a one-item look-ahead feature (does the leftover fit the next item?), at a cost to be checked against the $3\times$ budget.
+
+\paragraph{Reproducibility.} \texttt{python run\_all.py} reproduces every number of this report, including the preliminary experiments of Section~2 (fixed seeds, about 40 minutes; only wall-clock times vary between executions); the code is pure Python with no external library.
+
+\begin{thebibliography}{9}\small
+\bibitem{L1} G.~N.~Grapiglia, \emph{Lecture 1: Introduction to Integer Programming; Upper and Lower Bounds}, LINMA2450, UCLouvain, 2026.
+\bibitem{L2} G.~N.~Grapiglia, \emph{Lecture 2: Machine Learning for Combinatorial Optimization}, LINMA2450, UCLouvain, 2026.
+\bibitem{sa} S.~Kirkpatrick, C.~D.~Gelatt, M.~P.~Vecchi, Optimization by simulated annealing, \emph{Science} 220 (1983) 671--680.
+\bibitem{ga} D.~E.~Goldberg, \emph{Genetic Algorithms in Search, Optimization and Machine Learning}, Addison-Wesley, 1989.
+\bibitem{pisinger} D.~Pisinger, Where are the hard knapsack problems?, \emph{Computers \& Operations Research} 32 (2005) 2271--2284.
+\bibitem{boot} B.~Efron, R.~J.~Tibshirani, \emph{An Introduction to the Bootstrap}, Chapman \& Hall, 1993.
+\end{thebibliography}
+
+\end{document}
